@@ -66,7 +66,14 @@ async def main():
 
         async def post(e):
             r = await c.post(B + "/decide", json=e)
-            return r.status_code, r.json()
+            try:
+                return r.status_code, r.json()
+            except Exception:
+                return r.status_code, {"error": "NON_JSON: " + r.text[:120]}
+
+        async def dec(e):
+            st, b = await post(e)
+            return b.get("decision") or f"HTTP {st} {b}"
 
         async def S(e):
             st, b = await post(e)
@@ -150,15 +157,19 @@ async def main():
         async def timed(e):
             t = time.time()
             r = await c.post(B + "/decide", json=e)
-            return e["seq"], r.json(), time.time() - t
+            try:
+                body = r.json()
+            except Exception:
+                body = {"error": "NON_JSON"}
+            return e["seq"], body, time.time() - t
         t0 = time.time()
         out = await asyncio.gather(*[timed(e) for e in reversed(burst)])
         total = time.time() - t0
         by = {s: b for s, b, _ in out}
         lat = sorted(x for _, _, x in out)
         chk("burst: exactly 10 approved (no overspend)", sum(b.get("decision") == "APPROVE" for b in by.values()), 10)
-        chk("burst: approvals are seq 2..11", all(by[s]["decision"] == "APPROVE" for s in range(2, 12)), True)
-        chk("burst: final balance 0", by[31]["balance_after"], 0)
+        chk("burst: approvals are seq 2..11", all(by[s].get("decision") == "APPROVE" for s in range(2, 12)), True)
+        chk("burst: final balance 0", by[31].get("balance_after"), 0)
         chk("burst: slowest request under 8s", lat[-1] < 8, True)
         print(f"     (30 requests in {total:.2f}s; median {lat[len(lat) // 2]:.2f}s, max {lat[-1]:.2f}s)")
 
@@ -228,9 +239,9 @@ async def main():
         HOLD_ALL = {"version": "H", "default": {"decision": "APPROVE", "reason": "NONE"}, "rules": [
             {"id": "H1", "priority": 1, "enabled": True, "text": "If the amount is at least 1, hold it for the analysts as mule activity and keep checking the rest."}]}
         await post(start(sid6, HOLD_ALL, bal1=100000, cap=1))
-        d = [(await post(tr(sid6, i, m, 10)))[1]["decision"] for i, m in ((2, 1), (3, 2), (4, 31), (5, 40))]
+        d = [await dec(tr(sid6, i, m, 10)) for i, m in ((2, 1), (3, 2), (4, 31), (5, 40))]
         # minutes 1,2 are in the 22:00 hour; 31 is 22:31; 40 -> 22:40. Use 23:00 hour too:
-        d.append((await post(tr(sid6, 6, 61, 10)))[1]["decision"])
+        d.append(await dec(tr(sid6, 6, 61, 10)))
         chk("capacity 1/hour: HOLD, then APPROVE x3 in same hour, HOLD again next hour", d, ["HOLD", "APPROVE", "APPROVE", "APPROVE", "HOLD"])
 
         # ---------- out-of-order that resolves inside the gap ----------
@@ -241,7 +252,7 @@ async def main():
             await asyncio.sleep(delay)
             return await post(e)
         res = await asyncio.gather(later(tr(sid7, 3, 2, 600), 0), later(tr(sid7, 2, 1, 600), 0.3))
-        chk("out-of-order within gap: seq 2 processed first", (res[1][1]["decision"], res[0][1]["reason_codes"]), ("APPROVE", ["INSUFFICIENT_FUNDS"]))
+        chk("out-of-order within gap: seq 2 processed first", (res[1][1].get("decision"), res[0][1].get("reason_codes")), ("APPROVE", ["INSUFFICIENT_FUNDS"]))
 
         # ---------- duplicates under concurrency ----------
         e = tr(sid7, 4, 3, 100)
@@ -261,7 +272,7 @@ async def main():
         outs = await asyncio.gather(*[night_burst(f"LP{k}-") for k in range(3)])
         mx = max(o[0] for o in outs)
         chk("120 requests over 3 parallel nights all under 8s", mx < 8, True)
-        chk("parallel nights end with the same balance", len({o[2][41]["balance_after"] for o in outs}), 1)
+        chk("parallel nights end with the same balance", len({o[2][41].get("balance_after") for o in outs}), 1)
         print(f"     (slowest of 120 requests: {mx:.2f}s)")
 
         # ---------- compiler phrasings via SESSION_START ----------
