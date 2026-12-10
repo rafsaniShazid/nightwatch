@@ -84,6 +84,9 @@ LEAVES = [
     ("the amount is more than 9999999999", L("event.amount", "gt", 9999999999)),
     ("the customer's age band is one of 46-59 and 60+", L("event.customer.age_band", "in", ["46-59", "60+"])),
     ("the payee is new", L("counterparty.is_new", "eq", True)),
+    ("the transfer goes over BEFTN", L("event.rail", "eq", "BEFTN")),
+    ("the customer is aged 18-25", L("event.customer.age_band", "eq", "18-25")),
+    ('the old device in the device change is "D-1"', L("event.old_device_id", "eq", "D-1")),
     ("the device used is \"D-1\"", L("event.device_id", "eq", "D-1")),
     ("the payment amount is one of an empty list of values, which is never true", L("event.amount", "in", [])),
 ]

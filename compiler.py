@@ -334,7 +334,7 @@ def find_comparator(s, ctx):
     m = re.search(r"\b(?:is equal to|equals|is exactly|is|was|are|of|=) (" + EL + r")$", s)
     if m:
         return "eq", parse_value(m.group(1), ctx), s[:m.start()]
-    m = re.search(r"\b(?:sent|made|paid) (?:by|over|via|on|through) (npsb|beftn|rtgs|internal)\b", s)
+    m = re.search(r"\b(?:(?:is |was |gets |got )?(?:sent|made|paid|routed|moved)|goes|go|going|went|travels|runs|moves) (?:by|over|via|on|through|using) (?:the )?(npsb|beftn|rtgs|internal)\b", s)
     if m:
         return "eq", ENUM_WORDS[m.group(1)], s[:m.start()] + " rail " + s[m.end():]
     return None
@@ -452,7 +452,7 @@ def feature_for(r):
             return "f.mins_since_login"
     if sim and (since or n is None):
         return "f.mins_since_sim_swap"
-    if devchg or ("new device" in r and last):
+    if (devchg or ("new device" in r and last)) and not re.search(r"old device|previous device|device before", r):
         if since:
             return "f.mins_since_device_change"
         return "f.new_device"
@@ -571,6 +571,9 @@ def parse_leaf(s, ctx):
         return {"fact": "event.entry_mode", "op": "eq", "value": "ONLINE" if m.group(1) == "online" else "POS"}
     if re.fullmatch(r"(?:the |this )?(?:payee|recipient)(?: account)? is (?:a )?new(?: payee| one)?", s):
         return {"fact": "counterparty.is_new", "op": "eq", "value": True}
+    m = re.fullmatch(r"(?:the |this )?customer (?:is |was )?aged (18-25|26-35|36-45|46-59|60\+)", s)
+    if m:
+        return {"fact": "event.customer.age_band", "op": "eq", "value": m.group(1)}
     if re.search(r"never paid|has not paid .* before|hasn't paid .* before", s) and not re.search(r"\b(?:true|false|\d+)\b|list\d|ismissingnull", s):
         return {"fact": "counterparty.is_new", "op": "eq", "value": True}
     # implicit booleans

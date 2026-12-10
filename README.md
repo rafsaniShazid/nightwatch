@@ -1,3 +1,13 @@
+---
+title: Night Watch
+emoji: 🌃
+colorFrom: indigo
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Night Watch: Byte City AI Hackathon, Mission 01
 
 A real-time fraud rule engine for the fictional Byte City Bank. It is one HTTP service with
@@ -13,6 +23,7 @@ A real-time fraud rule engine for the fictional Byte City Bank. It is one HTTP s
 pip install -r requirements.txt
 uvicorn app:app --port 8000 --workers 1
 python tests/replay.py http://localhost:8000 tests/Night_Watch_Night_0.json
+python tests/test_compiler.py   # 484 reworded rule texts, every keyword
 ```
 
 ## Deploy
@@ -20,7 +31,8 @@ The service must run as **a single always-on instance**, because state lives in 
 sleep or restart lose the state of any live night.
 - **Railway:** `railway.json` / `Procfile` are included. Deploy from GitHub; Railway sets `PORT`.
 - **Render:** `render.yaml` is included. Use a paid instance that does not sleep.
-- **Docker / any VPS:** `docker build -t nightwatch . && docker run -p 8000:8000 nightwatch`.
+- **Hugging Face Spaces (Docker SDK):** the front-matter at the top of this README configures the Space (`sdk: docker`, `app_port: 7860`). Push this folder to the Space repo. The URL is `https://<user>-<space>.hf.space`.
+- **Docker / any VPS:** `docker build -t nightwatch . && docker run -p 7860:7860 nightwatch`.
 
 ## How it works
 | File | Role |
@@ -30,6 +42,7 @@ sleep or restart lose the state of any live night.
 | `engine.py` | Per-night ledger and the §10.2 pipeline. It covers credits, frozen accounts, funds, rules, hourly hold capacity, freezes, analyst verdicts and confirmed-fraud payees. |
 | `features.py` | Every built-in fact and feature in the keyword table, computed from the night's history. |
 | `compiler.py` | Turns the desk's spoken English into exact rules (`all` / `any` / `not` / leaf). |
+| `tests/test_compiler.py` | Stress test: reworded rule texts for every keyword, nested groups and invalid texts. |
 | `tests/replay.py` | Replays a Night file against a running service and diffs every answer. |
 
 ### Rule compiler
